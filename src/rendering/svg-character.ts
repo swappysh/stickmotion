@@ -3,9 +3,13 @@ import type { ResolvedPose } from "../types/pose.js";
 import type { AnimationInstance } from "../types/animation.js";
 import type { SkeletonConfig } from "../types/character.js";
 import { renderFace } from "./svg-face.js";
+import { JOINT_PARENT } from "../core/skeleton.js";
 
 /**
- * Render a character as an SVG group with limbs, head, face, and joint group wrappers
+ * Render a character as an SVG group with nested recursive joint groups for proper FK.
+ * Each joint is positioned relative to its parent (local coordinates),
+ * so CSS transforms on any joint rotate its entire subtree correctly.
+ *
  * @param config Character configuration
  * @param resolvedPose Resolved FK pose with joint positions
  * @param animationInstances Array of animation instances (for reference, not applied here)
@@ -26,79 +30,72 @@ export function renderCharacter(
   const scaleDir = facingDirection === "right" ? 1 : -1;
   const transform = `translate(${position.x}, ${position.y}) scale(${scale * scaleDir})`;
 
-  // Define bones as pairs of joint IDs (parent -> child)
-  const bones: Array<[JointId, JointId]> = [
-    // Torso chain
-    ["hip", "torso"],
-    ["torso", "neck"],
-    ["neck", "head"],
-    // Left arm
-    ["torso", "l_shoulder"],
-    ["l_shoulder", "l_elbow"],
-    ["l_elbow", "l_wrist"],
-    // Right arm
-    ["torso", "r_shoulder"],
-    ["r_shoulder", "r_elbow"],
-    ["r_elbow", "r_wrist"],
-    // Left leg
-    ["hip", "l_hip"],
-    ["l_hip", "l_knee"],
-    ["l_knee", "l_ankle"],
-    // Right leg
-    ["hip", "r_hip"],
-    ["r_hip", "r_knee"],
-    ["r_knee", "r_ankle"],
-  ];
+  // Joints that use lateral offsets — don't draw a visible bone from parent to these
+  const SKIP_BONE_DRAW = new Set<JointId>(["l_hip", "r_hip", "l_shoulder", "r_shoulder"]);
 
-  // Build a map of parent joint to its bones (child bones that extend from this joint)
-  const jointToBones: Record<string, Array<[JointId, JointId]>> = {};
-  for (const [parentId, childId] of bones) {
-    if (!jointToBones[parentId]) {
-      jointToBones[parentId] = [];
+  // Build parent→children map from JOINT_PARENT (invert the hierarchy)
+  const children = new Map<JointId, JointId[]>();
+  for (const [jointId, parentId] of Object.entries(JOINT_PARENT)) {
+    if (parentId) {
+      if (!children.has(parentId as JointId)) {
+        children.set(parentId as JointId, []);
+      }
+      children.get(parentId as JointId)!.push(jointId as JointId);
     }
-    jointToBones[parentId].push([parentId, childId]);
   }
 
-  // Render joint groups with nested bones
-  // Each joint <g> contains the bones that extend FROM that joint
-  // Bones are drawn relative to the joint's origin (0,0)
-  const jointGroups = Object.entries(joints)
-    .map(([jointId, joint]) => {
-      // Get bones that extend from this joint
-      const bonesFromThis = jointToBones[jointId] || [];
+  /**
+   * Recursively render a joint and its subtree.
+   * Each joint is positioned at LOCAL coordinates relative to its parent.
+   * The bone line from this joint goes to the next child's local position.
+   */
+  function renderJoint(
+    jointId: JointId,
+    parentX: number,
+    parentY: number
+  ): string {
+    const joint = joints[jointId];
+    const localX = joint.x - parentX;
+    const localY = joint.y - parentY;
 
-      const boneElements = bonesFromThis
-        .map(([parentId, childId]) => {
-          const child = joints[childId];
-          if (!child) {
-            return "";
-          }
+    const childJointIds = children.get(jointId) ?? [];
 
-          // Compute bone vector relative to parent joint (which is at origin within its <g>)
-          const boneDx = child.x - joint.x;
-          const boneDy = child.y - joint.y;
+    // Draw lines from this joint to each child (except skipped ones)
+    const boneLines = childJointIds
+      .filter((childId) => !SKIP_BONE_DRAW.has(childId))
+      .map((childId) => {
+        const child = joints[childId];
+        const dx = child.x - joint.x;
+        const dy = child.y - joint.y;
+        return `<line x1="0" y1="0" x2="${dx}" y2="${dy}" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linecap="round" />`;
+      });
 
-          return `<line x1="0" y1="0" x2="${boneDx}" y2="${boneDy}" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linecap="round" />`;
-        })
-        .filter((line) => line.length > 0)
-        .join("\n      ");
+    // Recursively render all children
+    const childGroups = childJointIds.map((childId) =>
+      renderJoint(childId, joint.x, joint.y)
+    );
 
-      const boneContent = boneElements ? `\n      ${boneElements}\n    ` : "";
+    // Special handling for head: add circle and face inside the head group
+    let headContent = "";
+    if (jointId === "head") {
+      const headCircle = `<circle cx="0" cy="0" r="${headRadius}" fill="none" stroke="${strokeColor}" stroke-width="${strokeWidth}" />`;
+      const faceElement = renderFace("neutral", 0, 0, headRadius);
+      headContent = `\n      ${headCircle}\n      ${faceElement}`;
+    }
 
-      return `<g id="${id}_${jointId}" style="transform-origin: 0px 0px;" transform="translate(${joint.x}, ${joint.y})">${boneContent}</g>`;
-    })
-    .join("\n    ");
+    // Combine bone lines, head content, and child groups
+    const inner = [...boneLines, ...childGroups].join("\n      ");
+    const innerContent = inner || headContent ? `\n      ${inner}${headContent}\n    ` : "";
 
-  // Render head as circle (absolute position)
-  const headJoint = joints.head;
-  const headCircle = `<circle cx="${headJoint.x}" cy="${headJoint.y}" r="${headRadius}" fill="none" stroke="${strokeColor}" stroke-width="${strokeWidth}" />`;
+    return `<g id="${id}_${jointId}" style="transform-origin: 0px 0px;" transform="translate(${localX}, ${localY})">${innerContent}</g>`;
+  }
 
-  // Render face (emotion is neutral by default, can be overridden elsewhere)
-  const faceElement = renderFace("neutral", headJoint.x, headJoint.y, headRadius);
+  // Start rendering from the root joint (hip) at absolute position (0,0)
+  // since resolveFK is called with root at {x:0, y:0}
+  const hipJoint = joints.hip;
+  const rootJointSvg = renderJoint("hip", 0, 0);
 
   return `<g id="${id}" transform="${transform}">
-    ${headCircle}
-    ${faceElement}
-    ${jointGroups}
+    ${rootJointSvg}
   </g>`;
 }

@@ -3,6 +3,7 @@ import type { EmotionName } from "../types/emotion.js";
 import type { BackgroundPreset } from "../types/scene.js";
 import { buildTimeline } from "../animation/sequencer.js";
 import { renderFromTimelines } from "./l2-keyframes.js";
+import { DEFAULT_BONE_LENGTHS } from "../core/skeleton.js";
 
 /**
  * Create a rendered scene from a scene descriptor
@@ -70,6 +71,10 @@ export function quickAnimation(
     durationSeconds: 5,
   };
 
+  // Compute character Y position so feet land 20px from bottom
+  const ankleOffset = DEFAULT_BONE_LENGTHS.thigh + DEFAULT_BONE_LENGTHS.shin; // 110px
+  const rootY = sceneConfig.height - ankleOffset - 20;
+
   const descriptor: SceneDescriptor = {
     scene: sceneConfig,
     characters: [
@@ -78,7 +83,7 @@ export function quickAnimation(
           id: "default-character",
           skeleton: {},
           facingDirection: "right",
-          position: { x: 400, y: 300 },
+          position: { x: sceneConfig.width / 2, y: rootY },
           scale: 1,
           fillColor: "#000000",
           strokeColor: "#000000",
