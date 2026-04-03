@@ -1,0 +1,11 @@
+node_modules/
+bun.lock
+output.html
+.DS_Store
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+dist/
+build/
