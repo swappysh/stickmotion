@@ -39,7 +39,10 @@ export { renderScene } from "./rendering/svg-scene.js";
 export { renderCharacter } from "./rendering/svg-character.js";
 export { renderFace, FACE_EXPRESSIONS } from "./rendering/svg-face.js";
 export { renderBackground } from "./rendering/svg-background.js";
-export { generateKeyframes, generateAnimationRule } from "./rendering/css-keyframes.js";
+export { precomputeAnimation, generateAnimationScript } from "./rendering/js-animation.js";
+
+// Schemas / introspection
+export { listEmotions, listPositions } from "./schemas/index.js";
 
 // API tiers
 export { PoseBuilder, renderFromTimelines } from "./api/l2-keyframes.js";

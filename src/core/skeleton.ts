@@ -158,7 +158,7 @@ export function resolveFK(
     if (jointId === "l_shoulder") {
       // Attach to left side of torso (assuming torso extends upward from hip)
       const torsoAngle = parent.angle; // parent is torso
-      const perpendicularAngle = torsoAngle + 90;
+      const perpendicularAngle = torsoAngle - 90;
       const offsetDist = config.boneLengths.torso * 0.35; // larger offset to the side
       joints.l_shoulder = {
         x: parent.x + Math.cos((perpendicularAngle * Math.PI) / 180) * offsetDist,
@@ -171,7 +171,7 @@ export function resolveFK(
     if (jointId === "r_shoulder") {
       // Attach to right side of torso
       const torsoAngle = parent.angle; // parent is torso
-      const perpendicularAngle = torsoAngle - 90;
+      const perpendicularAngle = torsoAngle + 90;
       const offsetDist = config.boneLengths.torso * 0.35;
       joints.r_shoulder = {
         x: parent.x + Math.cos((perpendicularAngle * Math.PI) / 180) * offsetDist,
@@ -182,13 +182,23 @@ export function resolveFK(
     }
 
     if (jointId === "l_hip" || jointId === "r_hip") {
-      // Hips attach to the sides of hip joint
-      const hipWidth = config.boneLengths.torso * 0.25; // larger lateral separation
-      const xOffset = jointId === "l_hip" ? -hipWidth : hipWidth;
+      // Hips attach to the sides of hip joint with legs spread outward
+      const lateralOffset = 10; // lateral spread for natural hip width
+      const xOffset = jointId === "l_hip" ? -lateralOffset : lateralOffset;
+
+      // Legs spread outward at ~10° from vertical for natural V-shape
+      const LEG_SPREAD_DEG = 10;
+      const LEG_SPREAD_RAD = (LEG_SPREAD_DEG * Math.PI) / 180;
+      const sign = jointId === "l_hip" ? -1 : 1;
+
+      // Absolute angle: 90° (down) - sign * 10° (spread outward)
+      const spreadAngle = Math.PI / 2 - sign * LEG_SPREAD_RAD;
+      const spreadAngleDeg = (spreadAngle * 180) / Math.PI;
+
       joints[jointId] = {
         x: parent.x + xOffset,
         y: parent.y,
-        angle: absoluteAngle,
+        angle: spreadAngleDeg,
       };
       return;
     }
@@ -225,4 +235,50 @@ export function resolveFK(
   }
 
   return { joints };
+}
+
+const LEFT_RIGHT_SWAP: Partial<Record<JointId, JointId>> = {
+  l_shoulder: "r_shoulder",
+  r_shoulder: "l_shoulder",
+  l_elbow: "r_elbow",
+  r_elbow: "l_elbow",
+  l_wrist: "r_wrist",
+  r_wrist: "l_wrist",
+  l_hip: "r_hip",
+  r_hip: "l_hip",
+  l_knee: "r_knee",
+  r_knee: "l_knee",
+  l_ankle: "r_ankle",
+  r_ankle: "l_ankle",
+};
+
+/**
+ * Mirror a resolved pose across the X axis for left-facing characters.
+ * Negates all X coordinates and swaps left/right joint positions,
+ * eliminating the need for negative scale transforms in the outer SVG group.
+ */
+export function mirrorPoseX(pose: ResolvedPose): ResolvedPose {
+  const mirrored: Record<JointId, { x: number; y: number; angle: number }> = {} as Record<
+    JointId,
+    { x: number; y: number; angle: number }
+  >;
+
+  for (const [jointId, joint] of Object.entries(pose.joints)) {
+    const swapTarget = LEFT_RIGHT_SWAP[jointId as JointId];
+    if (swapTarget) {
+      mirrored[swapTarget] = {
+        x: -joint.x,
+        y: joint.y,
+        angle: joint.angle,
+      };
+    } else {
+      mirrored[jointId as JointId] = {
+        x: -joint.x,
+        y: joint.y,
+        angle: joint.angle,
+      };
+    }
+  }
+
+  return { joints: mirrored };
 }

@@ -9,3 +9,6 @@ output.html
 .idea/
 dist/
 build/
+src/generated/
+examples/*.html
+test_fk.ts

@@ -44,7 +44,7 @@ export function createScene(descriptor: SceneDescriptor): RenderedScene {
   // Call renderFromTimelines
   return renderFromTimelines(
     scene,
-    characters.map((c) => ({ config: c.config })),
+    characters.map((c) => ({ config: c.config, emotion: c.emotion })),
     animationDefinitions,
     timelines
   );

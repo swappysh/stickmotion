@@ -3,17 +3,10 @@ import type { CharacterConfig, SkeletonConfig } from "../types/character.js";
 import type { AnimationInstance, AnimationDefinition, Timeline } from "../types/animation.js";
 import type { ResolvedPose } from "../types/pose.js";
 import { renderBackground } from "./svg-background.js";
-import { renderCharacter } from "./svg-character.js";
-import { generateKeyframes, generateAnimationRule } from "./css-keyframes.js";
+import { renderCharacter, BONE_SPECS } from "./svg-character.js";
+import { FK_BUNDLE } from "../generated/fk-bundle.js";
+import { precomputeAnimation, EASING_FUNCTIONS, generateAnimationScript } from "./js-animation.js";
 
-/**
- * Render a complete scene with background, characters, and animations
- * @param sceneConfig Scene configuration (dimensions, background, duration)
- * @param characters Array of character data (config, pose, animations, skeleton)
- * @param animationDefinitions Array of animation definitions
- * @param timelines Array of timelines mapping characters to animation instances
- * @returns RenderedScene object with SVG, CSS, and combined HTML
- */
 export function renderScene(
   sceneConfig: SceneConfig,
   characters: Array<{
@@ -21,86 +14,82 @@ export function renderScene(
     resolvedPose: ResolvedPose;
     animationInstances: AnimationInstance[];
     skeletonConfig: SkeletonConfig;
+    emotion?: string;
   }>,
   animationDefinitions: AnimationDefinition[],
   timelines: Timeline[]
 ): RenderedScene {
   const { width, height, background, durationSeconds } = sceneConfig;
 
-  // Build character SVG groups
   const characterElements = characters
     .map((char) =>
       renderCharacter(
         char.config,
         char.resolvedPose,
         char.animationInstances,
-        char.skeletonConfig
+        char.skeletonConfig,
+        char.emotion
       )
     )
     .join("\n  ");
 
-  // Build background SVG
   const backgroundElement = renderBackground(background, width, height);
 
-  // Generate all keyframes from animation definitions
-  const keyframesBlocks = animationDefinitions
-    .map((def) =>
-      generateKeyframes(def.name, def.keyframes, def.durationSeconds, def.easing)
-    )
-    .join("\n\n");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  ${backgroundElement}
+  ${characterElements}
+</svg>`;
 
-  // Build timeline map: characterId -> animation instances
   const timelineMap = new Map<string, AnimationInstance[]>();
   for (const timeline of timelines) {
     timelineMap.set(timeline.characterId, timeline.instances);
   }
 
-  // Generate animation rules for each character - per-joint targeting
-  const animationRules = characters
+  const charAnimScripts = characters
     .map((char) => {
       const instances = timelineMap.get(char.config.id) || [];
-      if (instances.length === 0) {
-        return "";
-      }
+      if (instances.length === 0) return "";
 
-      // For each animation instance, generate per-joint animation rules
-      const rules = instances.flatMap((instance) => {
+      const animDataBlocks = instances.map((instance) => {
         const def = animationDefinitions.find((d) => d.name === instance.animationName);
-        if (!def) {
-          return [];
-        }
+        if (!def) return "";
 
-        // Get all joints affected by this animation
-        const affectedJoints = new Set<string>();
-        def.keyframes.forEach(kf => Object.keys(kf.angles).forEach(j => affectedJoints.add(j)));
-
-        // Generate rules for each affected joint
-        const duration = `${def.durationSeconds}s`;
-        const delay = `${instance.delaySeconds}s`;
-        const iterationCount = instance.iterationCount === "infinite" ? "infinite" : instance.iterationCount;
-        const easing = def.easing || "linear";
-
-        return Array.from(affectedJoints).map(jointId => {
-          return `#${char.config.id}_${jointId} { animation: ${instance.animationName}_${jointId} ${duration} ${easing} ${delay} ${iterationCount} normal forwards; }`;
+        const data = precomputeAnimation(def, {
+          rootPosition: char.config.position,
+          scale: char.config.scale,
+          headRadius: char.skeletonConfig.headRadius,
+          strokeWidth: char.skeletonConfig.strokeWidth,
+          strokeColor: char.skeletonConfig.strokeColor,
         });
-      });
 
-      return rules.join("\n");
+        const keyframesJson = JSON.stringify(data.keyframes);
+        const easingName = def.easing || "linear";
+        const easingFn = EASING_FUNCTIONS[easingName] ? easingName : "linear";
+
+        return `{
+  keyframes: ${keyframesJson},
+  durationSeconds: ${data.durationSeconds},
+  loop: ${data.loop},
+  easing: "${easingFn}",
+  delaySeconds: ${instance.delaySeconds},
+  iterationCount: ${typeof instance.iterationCount === "number" ? instance.iterationCount : '"infinite"'},
+  rootPosition: ${JSON.stringify(data.rootPosition)},
+  scaledBoneLengths: ${JSON.stringify(data.scaledBoneLengths)},
+  headRadius: ${data.headRadius},
+  strokeWidth: ${data.strokeWidth},
+  strokeColor: "${data.strokeColor}",
+  blendDuration: 0.15,
+}`;
+      }).filter(Boolean).join(",\n");
+
+      if (!animDataBlocks) return "";
+
+      const boneSpecsJson = JSON.stringify(BONE_SPECS);
+      return generateAnimationScript(char.config.id, animDataBlocks, boneSpecsJson, char.config.facingDirection);
     })
-    .filter((rule) => rule.length > 0)
-    .join("\n\n");
+    .filter(Boolean)
+    .join("\n");
 
-  // Combine all CSS
-  const css = [keyframesBlocks, animationRules].filter((block) => block.length > 0).join("\n\n");
-
-  // Build SVG document
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-  <style>${css}</style>
-  ${backgroundElement}
-  ${characterElements}
-</svg>`;
-
-  // Build HTML document
   const html = `<!DOCTYPE html>
 <html>
 <head>
@@ -109,12 +98,19 @@ export function renderScene(
 </head>
 <body style="margin:0;background:#fff;">
 ${svg}
+<script>
+${FK_BUNDLE}
+</script>
+<script>
+${charAnimScripts}
+</script>
 </body>
 </html>`;
 
   return {
     svg,
-    css,
+    css: "",
     html,
+    animatesInHtml: true,
   };
 }
