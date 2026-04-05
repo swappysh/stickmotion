@@ -26,4 +26,6 @@ export interface RenderedScene {
   css: string;
   /** Combined HTML document (svg + style tag) */
   html: string;
+  /** Whether the HTML path uses JS animation (true) or CSS animation (false) */
+  animatesInHtml: boolean;
 }

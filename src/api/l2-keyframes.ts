@@ -57,7 +57,7 @@ export class PoseBuilder {
  */
 export function renderFromTimelines(
   sceneConfig: SceneConfig,
-  characters: Array<{ config: CharacterConfig; skeletonConfig?: Partial<SkeletonConfig> }>,
+  characters: Array<{ config: CharacterConfig; skeletonConfig?: Partial<SkeletonConfig>; emotion?: string }>,
   animationDefinitions: AnimationDefinition[],
   timelines: Timeline[]
 ): RenderedScene {
@@ -79,6 +79,7 @@ export function renderFromTimelines(
       resolvedPose,
       animationInstances,
       skeletonConfig,
+      emotion: char.emotion,
     };
   });
 

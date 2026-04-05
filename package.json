@@ -1,0 +1,46 @@
+{
+  "name": "stickmotion",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Stick figure animation library for AI agents — outputs SVG+CSS",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./mcp": {
+      "import": "./dist/mcp/server.js",
+      "types": "./dist/mcp/server.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "prebuild": "bun run build:fkbundle",
+    "build:fkbundle": "bun run scripts/bundle-fk.ts",
+    "typecheck": "tsc --noEmit",
+    "verify:keyframes": "bun run scripts/verify-keyframes.ts",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "@types/node": "^20.0.0",
+    "esbuild": "^0.27.4",
+    "typescript": "^5.4.0",
+    "vitest": "^4.1.2",
+    "zod": "^3.22.0"
+  },
+  "peerDependencies": {
+    "@modelcontextprotocol/sdk": "latest",
+    "zod": "latest"
+  },
+  "peerDependenciesMeta": {
+    "@modelcontextprotocol/sdk": {
+      "optional": true
+    },
+    "zod": {
+      "optional": true
+    }
+  }
+}

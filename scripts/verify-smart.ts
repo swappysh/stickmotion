@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 
-import { resolveFK, DEFAULT_SKELETON_CONFIG, JOINT_PARENT } from "../src/core/skeleton.js";
+import { resolveFK, DEFAULT_SKELETON_CONFIG, JOINT_PARENT, mirrorPoseX } from "../src/core/skeleton.js";
 import { renderCharacter } from "../src/rendering/svg-character.js";
 import { generateKeyframes, generateAnimationRule } from "../src/rendering/css-keyframes.js";
 import { quickAnimation } from "../src/api/l0-scene.js";
@@ -186,9 +186,19 @@ function testSVGStructure(): { results: CheckResult[]; score: [number, number] }
     return {
       results: [
         {
-          name: "svg_line_count",
+          name: "svg_left_facing_no_negative_scale",
           pass: false,
           detail: `Error calling quickAnimation: ${e}`,
+        },
+        {
+          name: "svg_mirror_pose_x_exists",
+          pass: false,
+          detail: "Skipped due to error",
+        },
+        {
+          name: "svg_line_count",
+          pass: false,
+          detail: "Skipped due to error",
         },
         {
           name: "svg_no_horizontal_at_ankle",
@@ -210,8 +220,28 @@ function testSVGStructure(): { results: CheckResult[]; score: [number, number] }
           pass: false,
           detail: "Skipped due to error",
         },
+        {
+          name: "svg_arm_line_count",
+          pass: false,
+          detail: "Skipped due to error",
+        },
+        {
+          name: "svg_no_pelvis_bar",
+          pass: false,
+          detail: "Skipped due to error",
+        },
+        {
+          name: "svg_leg_x_alignment",
+          pass: false,
+          detail: "Skipped due to error",
+        },
+        {
+          name: "svg_max_horizontal_span",
+          pass: false,
+          detail: "Skipped due to error",
+        },
       ],
-      score: [0, 5],
+      score: [0, 11],
     };
   }
 
@@ -230,7 +260,7 @@ function testSVGStructure(): { results: CheckResult[]; score: [number, number] }
 
   // Extract all <line> elements
   const lineRegex =
-    /<line\s+x1="([^"]+)"\s+y1="([^"]+)"\s+x2="([^"]+)"\s+y2="([^"]+)"/g;
+    /<line\s+[^>]*x1="([^"]+)"\s+y1="([^"]+)"\s+x2="([^"]+)"\s+y2="([^"]+)"/g;
   const lines: Array<{
     x1: number;
     y1: number;
@@ -250,7 +280,52 @@ function testSVGStructure(): { results: CheckResult[]; score: [number, number] }
 
   const results: CheckResult[] = [];
   let passCount = 0;
-  const totalChecks = 9;
+  const totalChecks = 11;
+
+  // 0. svg_left_facing_no_negative_scale: left-facing character should NOT use negative scale in outer transform
+  const leftFacingConfig: CharacterConfig = {
+    id: "test-left",
+    skeleton: {},
+    facingDirection: "left",
+    position: { x: 400, y: 300 },
+    scale: 1,
+    fillColor: "#000000",
+    strokeColor: "#000000",
+  };
+  const leftPose = resolveFK({ x: 0, y: 0 }, {}, DEFAULT_SKELETON_CONFIG);
+  const leftSvg = renderCharacter(leftFacingConfig, leftPose, [], DEFAULT_SKELETON_CONFIG);
+  const leftTransformMatch = leftSvg.match(/<g\s+[^>]*transform="([^"]+)"/);
+  let svg_left_facing_no_negative_scale = true;
+  let leftTransformDetail = "no transform found";
+  if (leftTransformMatch) {
+    const transform = leftTransformMatch[1];
+    leftTransformDetail = transform;
+    svg_left_facing_no_negative_scale = !transform.includes("scale(-");
+  }
+  results.push({
+    name: "svg_left_facing_no_negative_scale",
+    pass: svg_left_facing_no_negative_scale,
+    detail: svg_left_facing_no_negative_scale
+      ? `Left-facing transform does not use negative scale: ${leftTransformDetail}`
+      : `Left-facing uses negative scale (should use mirrorPoseX instead): ${leftTransformDetail}`,
+  });
+  if (svg_left_facing_no_negative_scale) passCount++;
+
+  // 0b. svg_mirror_pose_x_exists: mirrorPoseX function should exist and produce mirrored joint positions
+  const neutralPose = resolveFK({ x: 0, y: 0 }, {}, DEFAULT_SKELETON_CONFIG);
+  const mirroredPose = mirrorPoseX(neutralPose);
+  const svg_mirror_pose_x_exists =
+    mirroredPose.joints.l_wrist.x === -neutralPose.joints.r_wrist.x &&
+    mirroredPose.joints.r_wrist.x === -neutralPose.joints.l_wrist.x &&
+    mirroredPose.joints.head.y === neutralPose.joints.head.y;
+  results.push({
+    name: "svg_mirror_pose_x_exists",
+    pass: svg_mirror_pose_x_exists,
+    detail: svg_mirror_pose_x_exists
+      ? `mirrorPoseX correctly mirrors X coordinates (l_wrist: ${mirroredPose.joints.l_wrist.x.toFixed(1)} vs -r_wrist: ${(-neutralPose.joints.r_wrist.x).toFixed(1)})`
+      : `mirrorPoseX does not correctly mirror X coordinates`,
+  });
+  if (svg_mirror_pose_x_exists) passCount++;
 
   // 1. svg_line_count: >= 10 lines total
   const svg_line_count = lines.length >= 10;
@@ -420,105 +495,161 @@ function testSVGStructure(): { results: CheckResult[]; score: [number, number] }
 }
 
 // ============================================================================
-// Level 3: CSS Animation
+// Level 3: JS Runtime Animation
 // ============================================================================
 
-function testCSSAnimation(): { results: CheckResult[]; score: [number, number] } {
+function testJSRuntimeAnimation(): { results: CheckResult[]; score: [number, number] } {
   let sceneOutput: any;
+  let loopSceneOutput: any;
   try {
     sceneOutput = quickAnimation("wave");
+    loopSceneOutput = quickAnimation("walk");
   } catch (e) {
     return {
       results: [
         {
-          name: "css_keyframes_present",
+          name: "js_has_rAF_loop",
           pass: false,
           detail: `Error calling quickAnimation: ${e}`,
         },
         {
-          name: "css_per_joint_keyframes",
+          name: "js_has_fk_resolve",
           pass: false,
           detail: "Skipped due to error",
         },
         {
-          name: "css_animation_applied",
+          name: "js_has_reduced_motion_listener",
           pass: false,
           detail: "Skipped due to error",
         },
         {
-          name: "css_joint_selectors",
+          name: "js_has_hidden_document_guard",
+          pass: false,
+          detail: "Skipped due to error",
+        },
+        {
+          name: "js_has_setAttribute_updates",
+          pass: false,
+          detail: "Skipped due to error",
+        },
+        {
+          name: "js_loop_has_alternate_logic",
+          pass: false,
+          detail: "Skipped due to error",
+        },
+        {
+          name: "js_oneshot_has_normal_logic",
           pass: false,
           detail: "Skipped due to error",
         },
       ],
-      score: [0, 4],
+      score: [0, 7],
     };
   }
 
   const html = sceneOutput.html;
+  const loopHtml = loopSceneOutput.html;
 
   const results: CheckResult[] = [];
   let passCount = 0;
-  const totalChecks = 5;
+  const totalChecks = 7;
 
-  // 1. css_keyframes_present: html contains "@keyframes"
-  const css_keyframes_present = html.includes("@keyframes");
+  // 1. js_has_rAF_loop: html contains "requestAnimationFrame"
+  const js_has_rAF_loop = html.includes("requestAnimationFrame");
   results.push({
-    name: "css_keyframes_present",
-    pass: css_keyframes_present,
-    detail: css_keyframes_present
-      ? "Found @keyframes block"
-      : "Missing @keyframes",
+    name: "js_has_rAF_loop",
+    pass: js_has_rAF_loop,
+    detail: js_has_rAF_loop
+      ? "Found requestAnimationFrame usage"
+      : "Missing requestAnimationFrame",
   });
-  if (css_keyframes_present) passCount++;
+  if (js_has_rAF_loop) passCount++;
 
-  // 2. css_per_joint_keyframes: per-joint naming like "@keyframes wave_r_shoulder"
-  const perJointMatch = /@keyframes\s+\w+_\w+\s*\{/.test(html);
-  const css_per_joint_keyframes = perJointMatch;
+  // 2. js_has_fk_resolve: html contains "FK.resolveFK" (JS runtime FK resolution)
+  const js_has_fk_resolve = html.includes("FK.resolveFK");
   results.push({
-    name: "css_per_joint_keyframes",
-    pass: css_per_joint_keyframes,
-    detail: css_per_joint_keyframes
-      ? "Found per-joint keyframes (e.g., @keyframes wave_r_shoulder)"
-      : "Missing per-joint keyframe naming",
+    name: "js_has_fk_resolve",
+    pass: js_has_fk_resolve,
+    detail: js_has_fk_resolve
+      ? "Found FK.resolveFK call (JS runtime animation)"
+      : "Missing FK.resolveFK (no JS runtime animation)",
   });
-  if (css_per_joint_keyframes) passCount++;
+  if (js_has_fk_resolve) passCount++;
 
-  // 3. css_animation_applied: html contains "animation:" in style block
-  const css_animation_applied = html.includes("animation:");
+  // 3. js_has_reduced_motion_listener: html contains a live change listener
+  //    on the prefers-reduced-motion media query (not just a one-time check)
+  const hasChangeEventListener =
+    /matchMedia\([^)]*prefers-reduced-motion[^)]*\)[\s\S]*?addEventListener\s*\(\s*['"]change['"]/.test(html);
+  const js_has_reduced_motion_listener = hasChangeEventListener;
   results.push({
-    name: "css_animation_applied",
-    pass: css_animation_applied,
-    detail: css_animation_applied
-      ? "Found 'animation:' property applied"
-      : "Missing 'animation:' property",
+    name: "js_has_reduced_motion_listener",
+    pass: js_has_reduced_motion_listener,
+    detail: js_has_reduced_motion_listener
+      ? "Found live prefers-reduced-motion change listener"
+      : "Missing live prefers-reduced-motion change listener (only one-time check)",
   });
-  if (css_animation_applied) passCount++;
+  if (js_has_reduced_motion_listener) passCount++;
 
-  // 4. css_joint_selectors: per-joint CSS selectors like "#default-character_"
-  const jointSelectorMatch = /#default-character_\w+\s*\{/.test(html);
-  const css_joint_selectors = jointSelectorMatch;
+  // 4. js_has_hidden_document_guard: the rAF frame function checks document.hidden
+  //    to skip simulation work while the tab is hidden
+  const hasHiddenGuard = /document\.hidden/.test(html);
+  const js_has_hidden_document_guard = hasHiddenGuard;
   results.push({
-    name: "css_joint_selectors",
-    pass: css_joint_selectors,
-    detail: css_joint_selectors
-      ? "Found per-joint CSS selectors (#default-character_jointId)"
-      : "Missing per-joint selectors",
+    name: "js_has_hidden_document_guard",
+    pass: js_has_hidden_document_guard,
+    detail: js_has_hidden_document_guard
+      ? "Found document.hidden guard in rAF loop"
+      : "Missing document.hidden guard (wastes CPU while tab is hidden)",
   });
-  if (css_joint_selectors) passCount++;
+  if (js_has_hidden_document_guard) passCount++;
 
-  // 5. css_no_root_animation: style block should NOT contain animation on root character
-  // Only per-joint #default-character_jointId selectors should have animation
-  const rootCharacterAnimationMatch = /#default-character\s*\{[^}]*animation:/i.test(html);
-  const css_no_root_animation = !rootCharacterAnimationMatch;
+  // 5. js_has_setAttribute_updates: html contains setAttribute for bone/element updates
+  const js_has_setAttribute_updates = html.includes('setAttribute("x1"') || html.includes("setAttribute('x1'");
   results.push({
-    name: "css_no_root_animation",
-    pass: css_no_root_animation,
-    detail: css_no_root_animation
-      ? "Root character (#default-character) has no animation property (correct)"
-      : "Root character (#default-character) has animation property (double-animation risk)",
+    name: "js_has_setAttribute_updates",
+    pass: js_has_setAttribute_updates,
+    detail: js_has_setAttribute_updates
+      ? "Found setAttribute-based bone updates (JS runtime)"
+      : "Missing setAttribute-based bone updates",
   });
-  if (css_no_root_animation) passCount++;
+  if (js_has_setAttribute_updates) passCount++;
+
+  // 6. js_loop_anim_uses_alternate: for looping animations (walk, run, idle, nod),
+  //    the JS runtime should reverse direction on alternate cycles
+  //    Check that loop animation HTML contains cycle-based direction reversal
+  let loopAnimsUseAlternate = true;
+  const hasAlternateLogic = /cycle.*direction|direction.*cycle|alternate/i.test(loopHtml);
+  if (!hasAlternateLogic) {
+    loopAnimsUseAlternate = false;
+  }
+  const js_loop_anim_uses_alternate = loopAnimsUseAlternate;
+  results.push({
+    name: "js_loop_anim_uses_alternate",
+    pass: js_loop_anim_uses_alternate,
+    detail: js_loop_anim_uses_alternate
+      ? "Looping animations (walk) use alternate direction logic"
+      : "Looping animations missing alternate direction logic (causes spider leg artifact)",
+  });
+  if (js_loop_anim_uses_alternate) passCount++;
+
+  // 7. js_oneshot_uses_normal: for non-looping animations (wave, jump, sit, shrug, turn),
+  //    the JS runtime should play forward only (normal direction)
+  //    Check that one-shot animation HTML does NOT contain alternate logic
+  let oneshotAnimsUseNormal = true;
+  const hasOneshotAlternate = /loop[\s\S]*?alternate|alternate[\s\S]*?loop/i.test(html);
+  // wave is one-shot, should not have alternate logic
+  if (hasOneshotAlternate) {
+    oneshotAnimsUseNormal = false;
+  }
+  const js_oneshot_uses_normal = oneshotAnimsUseNormal;
+  results.push({
+    name: "js_oneshot_uses_normal",
+    pass: js_oneshot_uses_normal,
+    detail: js_oneshot_uses_normal
+      ? "One-shot animations (wave) use normal (forward-only) direction"
+      : "One-shot animations incorrectly use alternate direction",
+  });
+  if (js_oneshot_uses_normal) passCount++;
 
   return {
     results,
@@ -1013,7 +1144,7 @@ function runVerifier(): VerifyResult {
   // Run all test levels
   const fkResults = testFKAnatomy();
   const svgResults = testSVGStructure();
-  const cssResults = testCSSAnimation();
+  const cssResults = testJSRuntimeAnimation();
   const sceneResults = testScenePipeline();
   const animResults = testAnimationSimulation();
 

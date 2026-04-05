@@ -22,17 +22,17 @@ export const EMOTION_MODIFIERS: Record<EmotionName, EmotionModifier> = {
       neck: 10,
     },
     speedMultiplier: 0.7,
-    amplitudeMultiplier: 0.8,
+    amplitudeMultiplier: 0.9,
   },
   angry: {
     emotion: "angry",
     poseOffset: {
-      torso: -85,
+      torso: -35,
       l_shoulder: -10,
       r_shoulder: 10,
     },
     speedMultiplier: 1.3,
-    amplitudeMultiplier: 1.2,
+    amplitudeMultiplier: 1.1,
   },
   surprised: {
     emotion: "surprised",

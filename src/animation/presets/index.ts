@@ -13,36 +13,36 @@ const walk: AnimationDefinition = {
     {
       time: 0,
       angles: {
-        l_hip: 25,
-        r_hip: -25,
-        l_knee: 15,
+        l_hip: 15,
+        r_hip: -15,
+        l_knee: 8,
         r_knee: 0,
-        l_shoulder: -20,
-        r_shoulder: 20,
+        l_shoulder: -12,
+        r_shoulder: 12,
         torso: -92,
       },
     },
     {
       time: 0.4,
       angles: {
-        l_hip: -25,
-        r_hip: 25,
+        l_hip: -15,
+        r_hip: 15,
         l_knee: 0,
-        r_knee: 15,
-        l_shoulder: 20,
-        r_shoulder: -20,
+        r_knee: 8,
+        l_shoulder: 12,
+        r_shoulder: -12,
         torso: -92,
       },
     },
     {
       time: 0.8,
       angles: {
-        l_hip: 25,
-        r_hip: -25,
-        l_knee: 15,
+        l_hip: 15,
+        r_hip: -15,
+        l_knee: 8,
         r_knee: 0,
-        l_shoulder: -20,
-        r_shoulder: 20,
+        l_shoulder: -12,
+        r_shoulder: 12,
         torso: -92,
       },
     },
@@ -62,37 +62,37 @@ const run: AnimationDefinition = {
     {
       time: 0,
       angles: {
-        l_hip: 40,
-        r_hip: -40,
-        l_knee: 30,
+        l_hip: 25,
+        r_hip: -25,
+        l_knee: 15,
         r_knee: -5,
-        l_shoulder: -35,
-        r_shoulder: 35,
-        torso: -80,
+        l_shoulder: -25,
+        r_shoulder: 25,
+        torso: -85,
       },
     },
     {
       time: 0.25,
       angles: {
-        l_hip: -40,
-        r_hip: 40,
+        l_hip: -25,
+        r_hip: 25,
         l_knee: -5,
-        r_knee: 30,
-        l_shoulder: 35,
-        r_shoulder: -35,
-        torso: -80,
+        r_knee: 15,
+        l_shoulder: 25,
+        r_shoulder: -25,
+        torso: -85,
       },
     },
     {
       time: 0.5,
       angles: {
-        l_hip: 40,
-        r_hip: -40,
-        l_knee: 30,
+        l_hip: 25,
+        r_hip: -25,
+        l_knee: 15,
         r_knee: -5,
-        l_shoulder: -35,
-        r_shoulder: 35,
-        torso: -80,
+        l_shoulder: -25,
+        r_shoulder: 25,
+        torso: -85,
       },
     },
   ],
@@ -100,46 +100,46 @@ const run: AnimationDefinition = {
 
 /**
  * Wave animation - friendly waving motion with right arm
- * 1.2s non-looping wave cycle
+ * 1.2s non-looping wave cycle with natural raised-arm angles
  */
 const wave: AnimationDefinition = {
   name: "wave",
   durationSeconds: 1.2,
-  loop: false,
+  loop: true,
   easing: "ease-in-out",
   keyframes: [
     {
-      time: 0,
+      time: 0.0,
       angles: {
-        r_shoulder: -60,
+        r_shoulder: 0,
         r_elbow: 0,
       },
     },
     {
-      time: 0.24,
+      time: 0.3,
       angles: {
-        r_shoulder: -60,
-        r_elbow: -45,
-      },
-    },
-    {
-      time: 0.48,
-      angles: {
-        r_shoulder: -60,
+        r_shoulder: -40,
         r_elbow: 0,
       },
     },
     {
-      time: 0.72,
+      time: 0.6,
       angles: {
-        r_shoulder: -60,
-        r_elbow: -45,
+        r_shoulder: -40,
+        r_elbow: 30,
+      },
+    },
+    {
+      time: 0.9,
+      angles: {
+        r_shoulder: -40,
+        r_elbow: 0,
       },
     },
     {
       time: 1.2,
       angles: {
-        r_shoulder: -60,
+        r_shoulder: 0,
         r_elbow: 0,
       },
     },
@@ -153,7 +153,7 @@ const wave: AnimationDefinition = {
 const jump: AnimationDefinition = {
   name: "jump",
   durationSeconds: 0.8,
-  loop: false,
+  loop: true,
   easing: "ease-in-out",
   keyframes: [
     {
@@ -206,7 +206,7 @@ const jump: AnimationDefinition = {
 const sit: AnimationDefinition = {
   name: "sit",
   durationSeconds: 0.6,
-  loop: false,
+  loop: true,
   easing: "ease-in-out",
   keyframes: [
     {
@@ -239,7 +239,7 @@ const sit: AnimationDefinition = {
 const turn: AnimationDefinition = {
   name: "turn",
   durationSeconds: 0.5,
-  loop: false,
+  loop: true,
   easing: "ease-in-out",
   keyframes: [
     {
@@ -325,7 +325,7 @@ const nod: AnimationDefinition = {
 const shrug: AnimationDefinition = {
   name: "shrug",
   durationSeconds: 0.8,
-  loop: false,
+  loop: true,
   easing: "ease-in-out",
   keyframes: [
     {
