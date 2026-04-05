@@ -6,7 +6,7 @@
  * Exit 0 = all checks pass, Exit 1 = any check fails
  */
 
-import { listEmotions, listPositions } from "../src/schemas/index.js";
+import { listEmotions, listPositions, EmotionSchema, ActionSchema, PositionSchema, CharacterConfigSchema } from "../src/schemas/index.js";
 
 interface Check {
   name: string;
@@ -104,6 +104,105 @@ checks.push({
   name: "listPositions_contains_r_ankle",
   pass: positions.includes("r_ankle"),
   detail: positions.includes("r_ankle") ? "found" : "missing",
+});
+
+// ============================================================================
+// EmotionSchema
+// ============================================================================
+
+const emotionSchema_validates_known_emotions = (() => {
+  try {
+    EmotionSchema.parse("happy");
+    try {
+      EmotionSchema.parse("invalid");
+      return { pass: false, detail: "should have thrown for 'invalid'" };
+    } catch {
+      return { pass: true, detail: "'happy' accepted, 'invalid' rejected" };
+    }
+  } catch (e: unknown) {
+    return { pass: false, detail: `parse('happy') threw: ${e instanceof Error ? e.message : String(e)}` };
+  }
+})();
+
+checks.push({
+  name: "emotionSchema_validates_known_emotions",
+  pass: emotionSchema_validates_known_emotions.pass,
+  detail: emotionSchema_validates_known_emotions.detail,
+});
+
+// ============================================================================
+// ActionSchema
+// ============================================================================
+
+const actionSchema_validates_known_actions = (() => {
+  try {
+    ActionSchema.parse("walk");
+    try {
+      ActionSchema.parse("fly");
+      return { pass: false, detail: "should have thrown for 'fly'" };
+    } catch {
+      return { pass: true, detail: "'walk' accepted, 'fly' rejected" };
+    }
+  } catch (e: unknown) {
+    return { pass: false, detail: `parse('walk') threw: ${e instanceof Error ? e.message : String(e)}` };
+  }
+})();
+
+checks.push({
+  name: "actionSchema_validates_known_actions",
+  pass: actionSchema_validates_known_actions.pass,
+  detail: actionSchema_validates_known_actions.detail,
+});
+
+// ============================================================================
+// PositionSchema
+// ============================================================================
+
+const positionSchema_validates_coords = (() => {
+  try {
+    PositionSchema.parse({ x: 0, y: 0 });
+    try {
+      PositionSchema.parse({});
+      return { pass: false, detail: "should have thrown for {}" };
+    } catch {
+      return { pass: true, detail: "{x:0,y:0} accepted, {} rejected" };
+    }
+  } catch (e: unknown) {
+    return { pass: false, detail: `parse({x:0,y:0}) threw: ${e instanceof Error ? e.message : String(e)}` };
+  }
+})();
+
+checks.push({
+  name: "positionSchema_validates_coords",
+  pass: positionSchema_validates_coords.pass,
+  detail: positionSchema_validates_coords.detail,
+});
+
+// ============================================================================
+// CharacterConfigSchema
+// ============================================================================
+
+const characterConfigSchema_validates = (() => {
+  try {
+    CharacterConfigSchema.parse({
+      id: "test",
+      skeleton: {},
+      facingDirection: "right",
+      position: { x: 0, y: 0 },
+      scale: 1,
+      fillColor: "#000",
+      strokeColor: "#000",
+    });
+    return { pass: true, detail: "minimal CharacterConfig accepted" };
+  } catch (e: unknown) {
+    return { pass: false, detail: `parse threw: ${e instanceof Error ? e.message : String(e)}` };
+  }
+})();
+
+checks.push({
+  name: "characterConfigSchema_validates",
+  pass: characterConfigSchema_validates.pass,
+  detail: characterConfigSchema_validates.detail,
 });
 
 // ============================================================================

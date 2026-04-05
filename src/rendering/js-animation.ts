@@ -22,6 +22,7 @@ export interface CharAnimData {
   headRadius: number;
   strokeWidth: number;
   strokeColor: string;
+  blendDuration?: number;
 }
 
 // ============================================================================
@@ -76,6 +77,7 @@ export function precomputeAnimation(
     headRadius?: number;
     strokeWidth?: number;
     strokeColor?: string;
+    blendDuration?: number;
   }
 ): CharAnimData {
   const rootPosition = opts?.rootPosition ?? { x: 0, y: 0 };
@@ -83,6 +85,7 @@ export function precomputeAnimation(
   const headRadius = opts?.headRadius ?? 12.5;
   const strokeWidth = opts?.strokeWidth ?? 2;
   const strokeColor = opts?.strokeColor ?? "#000000";
+  const blendDuration = opts?.blendDuration;
 
   const defaults: BoneLength = {
     head: 25,
@@ -132,6 +135,7 @@ export function precomputeAnimation(
     headRadius,
     strokeWidth,
     strokeColor,
+    blendDuration,
   };
 }
 

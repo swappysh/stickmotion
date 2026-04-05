@@ -399,6 +399,41 @@ check(
 );
 
 // ============================================================================
+// 21. blend_duration_configurable_per_animation
+// ============================================================================
+
+let blendDurationConfigurable = false;
+let blendDurationConfigurableDetail = "not yet checked";
+try {
+  const { precomputeAnimation } = await import("../src/rendering/js-animation.js");
+  const testDef = {
+    name: "test",
+    keyframes: [
+      { time: 0, angles: { torso: 0 } },
+      { time: 0.5, angles: { torso: 10 } },
+      { time: 1, angles: { torso: 0 } },
+    ],
+    durationSeconds: 1,
+    loop: true,
+    easing: "linear",
+  };
+  const animData = precomputeAnimation(testDef, { blendDuration: 0.3 });
+  if (animData.blendDuration === 0.3) {
+    blendDurationConfigurable = true;
+    blendDurationConfigurableDetail = "precomputeAnimation accepts blendDuration option and returns custom value (0.3)";
+  } else {
+    blendDurationConfigurableDetail = `Expected blendDuration=0.3, got ${animData.blendDuration}`;
+  }
+} catch (e) {
+  blendDurationConfigurableDetail = `Check failed: ${e}`;
+}
+check(
+  "blend_duration_configurable_per_animation",
+  blendDurationConfigurable,
+  blendDurationConfigurableDetail
+);
+
+// ============================================================================
 // Summary
 // ============================================================================
 

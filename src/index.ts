@@ -43,6 +43,7 @@ export { precomputeAnimation, generateAnimationScript } from "./rendering/js-ani
 
 // Schemas / introspection
 export { listEmotions, listPositions } from "./schemas/index.js";
+export { EmotionSchema, ActionSchema, PositionSchema, CharacterConfigSchema } from "./schemas/index.js";
 
 // API tiers
 export { PoseBuilder, renderFromTimelines } from "./api/l2-keyframes.js";

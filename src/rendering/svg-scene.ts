@@ -78,7 +78,7 @@ export function renderScene(
   headRadius: ${data.headRadius},
   strokeWidth: ${data.strokeWidth},
   strokeColor: "${data.strokeColor}",
-  blendDuration: 0.15,
+  blendDuration: ${data.blendDuration ?? 0.15},
 }`;
       }).filter(Boolean).join(",\n");
 
